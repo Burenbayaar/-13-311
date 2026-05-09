@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+    }
+    h1 { font-size: 2rem; color: #1a1a2e; margin-bottom: 8px; }
+    .subtitle { color: #555; margin-bottom: 32px; }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 560px;
+      margin-bottom: 24px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: #6c63ff; }
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #6c63ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #574fd6; }
+    button:disabled { background: #aaa; cursor: not-allowed; }
+    .result {
+      margin-top: 16px;
+      padding: 14px;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 8px;
+      display: none;
+    }
+    .result a { color: #16a34a; font-weight: bold; word-break: break-all; }
+    .error-msg {
+      margin-top: 12px;
+      color: #dc2626;
+      font-size: 0.9rem;
+      display: none;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th { text-align: left; padding: 8px 12px; background: #f8f8f8; color: #555; }
+    td { padding: 8px 12px; border-top: 1px solid #f0f0f0; word-break: break-all; }
+    tr:hover td { background: #fafafa; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: #ede9fe;
+      color: #7c3aed;
+      border-radius: 12px;
+      font-size: 0.8rem;
+    }
+    .del-btn {
+      background: none;
+      border: none;
+      color: #dc2626;
+      cursor: pointer;
+      font-size: 1rem;
+      width: auto;
+      padding: 4px 8px;
+    }
+    .copy-btn {
+      background: none;
+      border: 1px solid #6c63ff;
+      color: #6c63ff;
+      cursor: pointer;
+      font-size: 0.8rem;
+      width: auto;
+      padding: 3px 10px;
+      border-radius: 6px;
+    }
+    h2 { font-size: 1.1rem; color: #333; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <h1>🔗 URL Shortener</h1>
+  <p class="subtitle">Урт URL-ийг богино болгоно</p>
+
+  <div class="card">
+    <input type="text" id="urlInput" placeholder="https://www.example.com/very/long/url..." />
+    <input type="text" id="expiresInput" placeholder="Хугацаа (заавал биш): 2025-12-31T00:00:00" />
+    <button id="shortenBtn" onclick="shortenUrl()">Богиносгох</button>
+    <div class="result" id="result">
+      ✅ Богино URL: <a id="shortLink" href="#" target="_blank"></a>
+      <button class="copy-btn" onclick="copyLink()" style="margin-left:8px;">Хуулах</button>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>📋 Бүх URL-үүд</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Богино код</th>
+          <th>Эх URL</th>
+          <th>Click</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="urlTable"><tr><td colspan="4" style="color:#aaa">Уншиж байна...</td></tr></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function shortenUrl() {
+      const url = document.getElementById('urlInput').value.trim();
+      const expiresAt = document.getElementById('expiresInput').value.trim() || null;
+      const btn = document.getElementById('shortenBtn');
+      const result = document.getElementById('result');
+      const errorMsg = document.getElementById('errorMsg');
+
+      result.style.display = 'none';
+      errorMsg.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Уншиж байна...';
+
+      try {
+        const res = await fetch('/api/shorten', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, expiresAt }),
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          const link = document.getElementById('shortLink');
+          link.href = data.data.shortUrl;
+          link.textContent = data.data.shortUrl;
+          result.style.display = 'block';
+          document.getElementById('urlInput').value = '';
+          loadUrls();
+        } else {
+          errorMsg.textContent = data.error;
+          errorMsg.style.display = 'block';
+        }
+      } catch {
+        errorMsg.textContent = 'Серверт холбогдоход алдаа гарлаа';
+        errorMsg.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Богиносгох';
+      }
+    }
+
+    function copyLink() {
+      const link = document.getElementById('shortLink').href;
+      navigator.clipboard.writeText(link).then(() => alert('Хуулагдлаа!'));
+    }
+
+    async function loadUrls() {
+      try {
+        const res = await fetch('/api/urls');
+        const data = await res.json();
+        const tbody = document.getElementById('urlTable');
+
+        if (!data.success || data.data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="color:#aaa">Одоогоор URL байхгүй</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.data.map(u => `
+          <tr>
+            <td><span class="badge">${u.shortCode}</span></td>
+            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${u.longUrl}">${u.longUrl}</td>
+            <td>${u.clicks}</td>
+            <td><button class="del-btn" onclick="deleteUrl('${u.shortCode}')">🗑️</button></td>
+          </tr>
+        `).join('');
+      } catch {
+        document.getElementById('urlTable').innerHTML = '<tr><td colspan="4" style="color:#dc2626">Ачааллахад алдаа гарлаа</td></tr>';
+      }
+    }
+
+    async function deleteUrl(code) {
+      if (!confirm(`"${code}" кодыг устгах уу?`)) return;
+      try {
+        const res = await fetch(`/api/urls/${code}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) loadUrls();
+        else alert(data.error);
+      } catch {
+        alert('Устгахад алдаа гарлаа');
+      }
+    }
+
+    // Enter key to shorten
+    document.getElementById('urlInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') shortenUrl();
+    });
+
+    loadUrls();
+  </script>
+</body>
+</html>

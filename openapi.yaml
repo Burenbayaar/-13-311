@@ -1,0 +1,208 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  description: Урт URL-ийг богино кодоор солих REST API
+  version: 1.0.0
+  contact:
+    name: Student
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+paths:
+  /api/shorten:
+    post:
+      summary: URL богиносгох
+      description: Урт URL-ийг 6 тэмдэгтийн богино код болгоно
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  example: https://www.example.com/very/long/path
+                expiresAt:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  example: "2025-12-31T00:00:00"
+      responses:
+        '201':
+          description: URL амжилттай богиносгогдсон
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShortenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/urls:
+    get:
+      summary: Бүх URL жагсаах
+      description: Системд хадгалагдсан бүх богино URL-ийг буцаана
+      responses:
+        '200':
+          description: URL-ийн жагсаалт
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UrlRecord'
+
+  /api/urls/{code}:
+    delete:
+      summary: URL устгах
+      parameters:
+        - $ref: '#/components/parameters/code'
+      responses:
+        '200':
+          description: Амжилттай устгагдсан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/stats/{code}:
+    get:
+      summary: Click статистик харах
+      parameters:
+        - $ref: '#/components/parameters/code'
+      responses:
+        '200':
+          description: Статистик мэдээлэл
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/UrlRecord'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /{code}:
+    get:
+      summary: Богино кодоор redirect хийх
+      parameters:
+        - $ref: '#/components/parameters/code'
+      responses:
+        '302':
+          description: Эх URL руу redirect
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          description: URL-ийн хугацаа дууссан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  parameters:
+    code:
+      name: code
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{3,20}$'
+        example: abc123
+
+  schemas:
+    UrlRecord:
+      type: object
+      properties:
+        shortCode:
+          type: string
+          example: abc123
+        shortUrl:
+          type: string
+          example: http://localhost:3000/abc123
+        longUrl:
+          type: string
+          example: https://www.example.com/very/long/path
+        clicks:
+          type: integer
+          example: 42
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ShortenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/UrlRecord'
+
+    SuccessMessage:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            message:
+              type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: URL олдсонгүй
+
+  responses:
+    BadRequest:
+      description: Оролтын алдаа
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: URL олдсонгүй
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Rate limit хэтэрсэн
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
